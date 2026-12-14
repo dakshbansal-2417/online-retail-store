@@ -9,6 +9,9 @@ Before recording:
 ./scripts/setup_db.sh --demo      # fresh data
 make
 ```
+If MySQL runs on Windows (see INSTALLATION.md section 3b), get fresh data from
+PowerShell in the project folder instead:
+`& "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p -e "source sql/reset_demo.sql"`
 
 ---
 
