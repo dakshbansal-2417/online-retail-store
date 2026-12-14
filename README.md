@@ -52,8 +52,8 @@ sudo apt update
 sudo apt install -y build-essential mysql-server libmysqlclient-dev apache2 apache2-utils
 sudo service mysql start
 
-git clone https://github.com/dakshbansal-2417/online-retail-store.git
-cd online-retail-store
+git clone https://github.com/dakshbansal-2417/online-retail-store.git   # or Code > Download ZIP, then unzip
+cd online-retail-store                                                    # (online-retail-store-main for the ZIP)
 make                              # builds bin/ors_server, ors_client, ors_loadtest, *.cgi
 ./scripts/setup_db.sh --demo      # schema + MySQL users + products + demo orders
 ./bin/ors_server                  # terminal 1

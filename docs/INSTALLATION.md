@@ -31,6 +31,19 @@ cd online-retail-store
 make
 ```
 
+Or, without git: on the GitHub page click **Code → Download ZIP**, then
+
+```bash
+sudo apt install -y unzip
+unzip online-retail-store-main.zip
+cd online-retail-store-main
+make
+```
+
+If you unzipped it in Windows, open the folder from WSL instead
+(for example `cd /mnt/c/Users/<you>/Downloads/online-retail-store-main`) and run
+`make` there. Everything else in this guide is the same.
+
 This produces:
 
 ```
