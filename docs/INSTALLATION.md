@@ -74,6 +74,10 @@ $mysql = "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe"
 & $mysql -u root -p -e "source sql/sample_data.sql"
 ```
 
+To start again later from a clean demo database (this **deletes all orders and
+customers**), run `& $mysql -u root -p -e "source sql/reset_demo.sql"`, then
+restart `ors_server` so it re-creates the admin account.
+
 `db_users_remote.sql` creates the accounts for `'%'` (any host). Connections from
 WSL arrive from the WSL virtual network, not from `localhost`.
 
