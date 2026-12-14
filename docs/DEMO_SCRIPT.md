@@ -1,10 +1,10 @@
-# Demo Video Script (about 8–10 minutes)
+# Live Demonstration Script (about 8–10 minutes)
 
-Use this script to record the demonstration video. Arrange three terminals on
+Use this script to demonstrate the project live (for example during the viva). Arrange three terminals on
 screen: **server** (left), **customer client** (right) and **admin client**
 (bottom), plus a browser for the web pages.
 
-Before recording:
+Before the demo:
 ```bash
 ./scripts/setup_db.sh --demo      # fresh data
 make

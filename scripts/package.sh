@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build the submission archive BC2025025_OSLab_Project.zip
 #
-# Contents: source code (git-tracked files), documentation, slides and the
-# demo video. Put the slides and video in deliverables/ before running.
+# Contents: source code (git-tracked files), documentation and the
+# presentation slides from deliverables/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -115,4 +115,4 @@ docs/                   design document, user manual, installation guide, demo s
 - [Design document](docs/DESIGN.md)
 - [User manual](docs/USER_MANUAL.md)
 - [Installation guide](docs/INSTALLATION.md)
-- [Demo video script](docs/DEMO_SCRIPT.md)
+- [Live demonstration script](docs/DEMO_SCRIPT.md)
