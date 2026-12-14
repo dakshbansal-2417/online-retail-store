@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-MYSQL="sudo mysql"
+if [[ $(id -u) -eq 0 ]]; then MYSQL="mysql"; else MYSQL="sudo mysql"; fi
 
 echo ">> Creating schema (sql/schema.sql)"
 $MYSQL < sql/schema.sql

@@ -3,6 +3,11 @@
 These steps work on **Ubuntu 22.04 / 24.04**, either installed directly or inside
 **WSL on Windows**. Commands are typed in a Linux terminal.
 
+> **Quick way:** `bash setup.sh` in the project folder does sections 1–6 for you
+> (packages, database with demo data, build, web pages). Then run `./start.sh`.
+> The beginner guide is [START_HERE.md](../START_HERE.md). The sections below
+> explain each step, for doing it by hand or when something goes wrong.
+
 ## 1. Install the required packages
 
 ```bash

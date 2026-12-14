@@ -2,6 +2,9 @@
 
 OS Lab mini project. Roll number: **BC2025025**
 
+> **Want to run it on your computer?** Follow **[START_HERE.md](START_HERE.md)**.
+> On Ubuntu or WSL it is one command: `bash setup.sh`, then `./start.sh` and `./bin/ors_client`.
+
 An online retail store back end written in **C on Linux**. A multi-threaded TCP
 server manages inventory, customers, carts, orders, payments and reports, and
 stores everything in **MySQL**. Customers and administrators use a terminal
@@ -48,18 +51,15 @@ dashboard through C CGI programs.
 ## Quick start (Ubuntu / WSL)
 
 ```bash
-sudo apt update
-sudo apt install -y build-essential mysql-server libmysqlclient-dev apache2 apache2-utils
-sudo service mysql start
-
 git clone https://github.com/dakshbansal-2417/online-retail-store.git   # or Code > Download ZIP, then unzip
 cd online-retail-store                                                    # (online-retail-store-main for the ZIP)
-make                              # builds bin/ors_server, ors_client, ors_loadtest, *.cgi
-./scripts/setup_db.sh --demo      # schema + MySQL users + products + demo orders
-./bin/ors_server                  # terminal 1
-./bin/ors_client                  # terminal 2  (admin / Admin@123  or  aarav / Demo@1234)
-./scripts/install_web.sh          # optional: Apache pages at http://localhost/ors/
+bash setup.sh        # installs packages, MySQL database + demo data, builds, installs web pages
+./start.sh           # starts MySQL, Apache and the server (./stop.sh stops it)
+./bin/ors_client     # admin / Admin@123  or  aarav / Demo@1234
 ```
+
+Web pages: http://localhost/ors/ (reports login `admin` / `Admin@123`).
+Windows users: install WSL first, as shown in [START_HERE.md](START_HERE.md).
 
 See [docs/INSTALLATION.md](docs/INSTALLATION.md) for the full guide. It also
 covers MySQL installed on **Windows** with the server running in **WSL**
