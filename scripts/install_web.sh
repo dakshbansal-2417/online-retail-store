@@ -21,6 +21,11 @@ echo ">> Installing database settings to /etc/ors/web.conf"
 sudo install -d -m 755 /etc/ors
 if [[ ! -f /etc/ors/web.conf ]]; then
     sudo install -m 640 -g www-data config/web.conf.example /etc/ors/web.conf
+    # Inside WSL with no local MySQL: the database runs on Windows
+    if grep -qi microsoft /proc/version && [[ ! -S /var/run/mysqld/mysqld.sock ]]; then
+        sudo sed -i 's/^db_host = .*/db_host = wsl-host/' /etc/ors/web.conf
+        echo "   (WSL detected: web pages will use the MySQL server on Windows)"
+    fi
 fi
 
 if [[ ! -f /etc/ors/htpasswd ]]; then
