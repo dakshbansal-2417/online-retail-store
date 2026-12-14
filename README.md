@@ -1,6 +1,6 @@
 # Online Retail Store Management System (Linux Systems Programming)
 
-OS Lab mini project. Roll number: **BC2025025**
+OS Lab mini project by **Daksh Bansal**, roll number **BC2025025**
 
 > **Want to run it on your computer?** Follow **[START_HERE.md](START_HERE.md)**.
 > On Ubuntu or WSL it is one command: `bash setup.sh`, then `./start.sh` and `./bin/ors_client`.

@@ -1,7 +1,8 @@
 # Design Document: Online Retail Store Management System
 
-**Course:** Operating Systems Lab, mini project
-**Roll number:** BC2025025
+**Course:** Operating Systems Lab, mini project  
+**Student:** Daksh Bansal  
+**Roll number:** BC2025025  
 **Technology:** Linux, C (C11 / POSIX), MySQL 8, Apache 2
 
 ---
