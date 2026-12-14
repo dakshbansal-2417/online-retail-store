@@ -27,7 +27,8 @@ fi
 if command -v apache2ctl >/dev/null && [[ -f /etc/apache2/conf-enabled/ors.conf ]] \
    && ! pgrep -x apache2 >/dev/null; then
     echo "Starting Apache..."
-    $SUDO service apache2 start >/dev/null 2>&1 || true
+    $SUDO service apache2 start >/dev/null 2>&1 \
+        || echo "  (Apache did not start - is port 80 in use? The terminal client still works.)"
 fi
 
 if [[ -f logs/server.pid ]] && kill -0 "$(cat logs/server.pid)" 2>/dev/null; then
@@ -41,7 +42,8 @@ if [[ $FG == 1 ]]; then
 fi
 
 mkdir -p logs
-before=$(wc -l < logs/server.log 2>/dev/null || echo 0)
+before=0
+[[ -f logs/server.log ]] && before=$(wc -l < logs/server.log)
 ./bin/ors_server -d
 started=0
 for i in $(seq 1 30); do

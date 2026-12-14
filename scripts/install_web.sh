@@ -45,7 +45,11 @@ echo ">> Enabling site configuration"
 $SUDO install -m 644 apache/ors.conf /etc/apache2/conf-available/ors.conf
 $SUDO a2enconf ors >/dev/null
 $SUDO apache2ctl configtest
-$SUDO service apache2 restart >/dev/null 2>&1 || $SUDO systemctl restart apache2
+if ! { $SUDO service apache2 restart >/dev/null 2>&1 || $SUDO systemctl restart apache2 >/dev/null 2>&1; }; then
+    echo "!! Apache could not start. Is another program using port 80?"
+    echo "   Check with:  sudo ss -ltnp 'sport = :80'"
+    exit 3
+fi
 
 echo
 echo "Done. Open:  http://localhost/ors/"

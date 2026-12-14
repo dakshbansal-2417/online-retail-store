@@ -14,7 +14,7 @@
 # ======================================================================
 set -euo pipefail
 
-DEMO=1 WEB=1 RESET=0
+DEMO=1 WEB=1 RESET=0 WEB_FAILED=0
 for a in "$@"; do
     case $a in
         --reset)   RESET=1 ;;
@@ -63,7 +63,8 @@ fi
 # 1. Packages
 # ---------------------------------------------------------------------
 step "1/6  Installing packages (compiler, MySQL, Apache)"
-has_candidate() { apt-cache policy "$1" 2>/dev/null | grep -q 'Candidate: [0-9]'; }
+# (read the whole output first: 'grep -q' closing the pipe early would trip pipefail)
+has_candidate() { local out; out=$(apt-cache policy "$1" 2>/dev/null || true); [[ $out == *"Candidate: "[0-9]* ]]; }
 $SUDO apt-get update -qq
 DB_SERVER=mysql-server DB_DEV=libmysqlclient-dev
 if ! has_candidate mysql-server; then          # Debian ships MariaDB instead
@@ -114,7 +115,11 @@ make
 # ---------------------------------------------------------------------
 if [[ $WEB == 1 ]]; then
     step "5/6  Installing the web pages into Apache"
-    ORS_WEB_PASSWORD=${ORS_WEB_PASSWORD:-Admin@123} ./scripts/install_web.sh
+    if ! ORS_WEB_PASSWORD=${ORS_WEB_PASSWORD:-Admin@123} ./scripts/install_web.sh; then
+        WEB_FAILED=1
+        echo "${Y}Warning${N}: the web pages were installed but Apache did not start."
+        echo "The terminal client works without it. See the note at the end."
+    fi
 else
     step "5/6  Web pages skipped (--no-web)"
 fi
@@ -140,7 +145,17 @@ ${G}${B}Setup complete.${N}
 
   Logins:  admin / Admin@123      customers: aarav, priya, rohan / Demo@1234
 EOF
-[[ $WEB == 1 ]] && cat <<EOF
+if [[ $WEB == 1 ]]; then
+    cat <<EOF
   Web:     http://localhost/ors/   (reports page login: admin / ${ORS_WEB_PASSWORD:-Admin@123})
 EOF
+fi
+if [[ $WEB_FAILED == 1 ]]; then
+    cat <<EOF
+
+${Y}Note:${N} Apache could not start, usually because another program already uses
+port 80 (another web server, or Apache in a different WSL distribution).
+Stop that program, then run:  ${B}sudo service apache2 start${N}
+EOF
+fi
 echo
