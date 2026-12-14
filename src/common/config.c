@@ -55,6 +55,7 @@ void config_defaults(ors_config_t *c)
     SET_STR(c->db_user, "ors_app");
     SET_STR(c->db_name, "retail_store");
 
+    SET_STR(c->bind_address, "127.0.0.1");
     c->server_port  = 8080;
     c->max_clients  = 32;
     c->idle_timeout = 900;
@@ -93,6 +94,7 @@ int config_load(const char *path, ors_config_t *c)
         else if (!strcmp(key, "db_user"))        SET_STR(c->db_user, val);
         else if (!strcmp(key, "db_pass"))        SET_STR(c->db_pass, val);
         else if (!strcmp(key, "db_name"))        SET_STR(c->db_name, val);
+        else if (!strcmp(key, "bind_address"))   SET_STR(c->bind_address, val);
         else if (!strcmp(key, "server_port"))    c->server_port = atoi(val);
         else if (!strcmp(key, "max_clients"))    c->max_clients = atoi(val);
         else if (!strcmp(key, "idle_timeout"))   c->idle_timeout = atoi(val);

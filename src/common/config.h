@@ -13,6 +13,7 @@ typedef struct {
     char         db_name[64];
 
     /* server */
+    char bind_address[64];      /* IPv4 address to listen on (127.0.0.1 = this machine only) */
     int  server_port;
     int  max_clients;
     int  idle_timeout;          /* seconds before an idle client is dropped */

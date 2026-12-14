@@ -109,7 +109,7 @@ static int parse_money(const char *str, long long *paise)
     const char *p = str;
     while (isdigit((unsigned char)*p)) {
         whole = whole * 10 + (*p - '0');
-        if (whole > 100000000LL)
+        if (whole > 99999999LL)            /* products.price is DECIMAL(10,2) */
             return -1;
         p++;
     }
@@ -489,14 +489,21 @@ static void h_cart_add(session_t *s, int argc, char **argv, resp_t *r)
         return;
     }
 
+    /*
+     * Check and update in one transaction. FOR UPDATE locks the product row,
+     * so two sessions adding the same product wait for each other and the
+     * second one sees the first one's quantity (no lost update).
+     */
+    if (db_begin(s->db) < 0) { db_fail(r); return; }
     MYSQL_RES *res = db_query(s->db,
         "SELECT p.stock, p.name, COALESCE(c.quantity, 0) "
         "FROM products p LEFT JOIN cart_items c ON c.product_id = p.product_id AND c.user_id = %ld "
-        "WHERE p.product_id = %ld AND p.is_active = 1", s->user_id, pid);
-    if (!res) { db_fail(r); return; }
+        "WHERE p.product_id = %ld AND p.is_active = 1 FOR UPDATE", s->user_id, pid);
+    if (!res) { db_rollback(s->db); db_fail(r); return; }
     MYSQL_ROW row = mysql_fetch_row(res);
     if (!row) {
         mysql_free_result(res);
+        db_rollback(s->db);
         resp_err(r, "Product %ld not found", pid);
         return;
     }
@@ -506,14 +513,17 @@ static void h_cart_add(session_t *s, int argc, char **argv, resp_t *r)
     mysql_free_result(res);
 
     if (in_cart + qty > MAX_QTY_PER_ITEM) {
+        db_rollback(s->db);
         resp_err(r, "You can buy at most %d units of one product", MAX_QTY_PER_ITEM);
         return;
     }
     if (stock == 0) {
+        db_rollback(s->db);
         resp_err(r, "Sorry, '%s' is out of stock", name);
         return;
     }
     if (in_cart + qty > stock) {
+        db_rollback(s->db);
         if (in_cart)
             resp_err(r, "Only %ld unit(s) of '%s' available (you already have %ld in your cart)",
                      stock, name, in_cart);
@@ -524,7 +534,9 @@ static void h_cart_add(session_t *s, int argc, char **argv, resp_t *r)
     if (db_exec(s->db,
                 "INSERT INTO cart_items (user_id, product_id, quantity) VALUES (%ld, %ld, %ld) "
                 "ON DUPLICATE KEY UPDATE quantity = quantity + VALUES(quantity)",
-                s->user_id, pid, qty) < 0) {
+                s->user_id, pid, qty) < 0 ||
+        db_commit(s->db) < 0) {
+        db_rollback(s->db);
         db_fail(r);
         return;
     }
@@ -757,6 +769,7 @@ static void h_checkout(session_t *s, int argc, char **argv, resp_t *r)
     }
 
     /* payment through the gateway child process */
+    preq.order_id = order_id;
     if (payment_process(&preq, total, &pres) < 0 || !pres.approved) {
         db_rollback(s->db);
         LOG_WARN("Payment failed for user '%s' (Rs %s via %s): %s",
@@ -1330,7 +1343,7 @@ static void h_list_customers(session_t *s, int argc, char **argv, resp_t *r)
         "SELECT u.user_id AS ID, u.username AS Username, u.full_name AS Name, u.email AS Email, "
         "COALESCE(u.phone, '') AS Phone, IF(u.is_active, 'Active', 'Disabled') AS Status, "
         "COUNT(o.order_id) AS Orders, "
-        "COALESCE(SUM(CASE WHEN o.status <> 'CANCELLED' THEN o.total_amount END), 0) AS 'Spent (Rs)', "
+        "COALESCE(SUM(CASE WHEN o.status <> 'CANCELLED' AND o.payment_status = 'PAID' THEN o.total_amount END), 0) AS 'Paid (Rs)', "
         "DATE_FORMAT(u.created_at, " DAY ") AS Joined "
         "FROM users u LEFT JOIN orders o ON o.user_id = u.user_id "
         "WHERE u.role = 'CUSTOMER'%s GROUP BY u.user_id ORDER BY u.user_id", filter);
@@ -1565,6 +1578,22 @@ static const command_t COMMANDS[] = {
 #define NCOMMANDS (sizeof COMMANDS / sizeof *COMMANDS)
 
 /* NULL if allowed, otherwise the reason it is not */
+/*
+ * Re-read the account from the database before each command of a logged-in
+ * session: if an administrator disabled it meanwhile, the session ends here.
+ * Returns 1 = still active, 0 = disabled or deleted, -1 = database error.
+ */
+static int account_still_active(session_t *s)
+{
+    MYSQL_RES *res = db_query(s->db, "SELECT is_active FROM users WHERE user_id = %ld", s->user_id);
+    if (!res)
+        return -1;
+    MYSQL_ROW row = mysql_fetch_row(res);
+    int active = row && row[0] && atoi(row[0]) == 1;
+    mysql_free_result(res);
+    return active;
+}
+
 static const char *role_denied(const session_t *s, int role)
 {
     switch (role) {
@@ -1654,6 +1683,22 @@ void handle_request(session_t *s, char *line, resp_t *r)
         resp_err(r, "Unknown command '%.40s' - type HELP", argv[0]);
         return;
     }
+    if (s->user_id) {
+        int active = account_still_active(s);
+        if (active < 0) {
+            db_fail(r);
+            return;
+        }
+        if (!active) {
+            LOG_WARN("%s: account '%s' was disabled - session ended", s->peer, s->username);
+            s->user_id  = 0;
+            s->is_admin = 0;
+            s->username[0] = '\0';
+            resp_err(r, "Your account has been disabled by the administrator. You have been logged out.");
+            return;
+        }
+    }
+
     const char *denied = role_denied(s, cmd->role);
     if (denied) {
         resp_err(r, "%s", denied);

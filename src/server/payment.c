@@ -223,7 +223,7 @@ int payment_process(const payment_request_t *req, long long amount, payment_resu
     if (req->method == PAY_COD) {
         res->approved = 1;
         res->pending  = 1;
-        snprintf(res->reference, sizeof res->reference, "COD%010ld", (long)time(NULL) % 10000000000L);
+        snprintf(res->reference, sizeof res->reference, "COD%010ld", req->order_id);   /* unique per order */
         snprintf(res->message, sizeof res->message, "Cash on delivery - pay when the order arrives");
         return 0;
     }

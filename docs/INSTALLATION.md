@@ -140,8 +140,13 @@ In a second terminal:
 
 ```bash
 ./bin/ors_client                     # connects to 127.0.0.1:8080
-./bin/ors_client 192.168.1.20 8080   # server on another machine
+./bin/ors_client 192.168.1.20 8080   # server on another machine (see note)
 ```
+
+**Note:** by default the server only accepts connections from its own computer
+(`bind_address = 127.0.0.1` in `config/server.conf`). To let a client on another
+machine connect, set `bind_address = 0.0.0.0` and restart the server. Traffic is
+not encrypted, so do this only on a trusted, firewalled network (e.g. the lab LAN).
 
 ## 6. Install the web pages (Apache)
 
@@ -170,7 +175,7 @@ Open in a browser:
 With the server running, in another terminal:
 
 ```bash
-make test        # 67 end-to-end checks; prints PASS/FAIL and "N passed, M failed"
+make test        # 80 end-to-end checks; prints PASS/FAIL and "N passed, M failed"
 ```
 
 The tests add a few customers, orders and a test product. Reset the database

@@ -95,7 +95,7 @@ The web pages are read-only; shopping and checkout happen in `ors_client`.
 |---|---|
 | `./stop.sh` | stop the store server |
 | `./start.sh -f` | run the server in this window so you can watch its log (Ctrl+C stops it) |
-| `make test` | run the 67 automated tests (the server must be running) |
+| `make test` | run the 80 automated tests (the server must be running) |
 | `./bin/ors_loadtest -i 2 -n 20 -s 5 -a admin -w 'Admin@123'` | 20 buyers race for 5 items: exactly 5 orders succeed |
 | `bash setup.sh --reset` | wipe the database and reload the demo data |
 

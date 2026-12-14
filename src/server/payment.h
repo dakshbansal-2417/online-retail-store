@@ -15,6 +15,7 @@ typedef struct {
     char expiry[6];         /* MM/YY                                  */
     char cvv[5];            /* never stored                           */
     char vpa[64];           /* UPI id                                 */
+    long order_id;          /* order being paid for                   */
 } payment_request_t;
 
 typedef struct {

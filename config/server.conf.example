@@ -11,6 +11,10 @@ db_pass = OrsApp@2025
 db_name = retail_store
 
 # --- TCP server ---
+# 127.0.0.1 = only programs on this computer can connect (recommended).
+# Traffic is NOT encrypted: use 0.0.0.0 (all interfaces) only on a trusted,
+# firewalled network, e.g. to run the client on a second machine in the lab.
+bind_address = 127.0.0.1
 server_port = 8080
 # counting-semaphore limit on simultaneous clients
 max_clients = 32

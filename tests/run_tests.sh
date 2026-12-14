@@ -25,6 +25,10 @@ while getopts "H:p:a:w:L" o; do
         *) echo "usage: $0 [-H host] [-p port] [-a admin] [-w password] [-L]"; exit 2 ;;
     esac
 done
+# host and port go into a /dev/tcp path: accept only plain names/addresses and numbers
+if ! [[ $HOST =~ ^[A-Za-z0-9._:-]+$ && $PORT =~ ^[0-9]{1,5}$ ]]; then
+    echo "Invalid host or port: '$HOST' '$PORT'"; exit 2
+fi
 cd "$(dirname "$0")/.." || exit 2
 
 PASS=0 FAIL=0
@@ -40,7 +44,14 @@ bad()  { FAIL=$((FAIL + 1)); printf '  %sFAIL%s  %s\n        got: %s\n' "$R" "$N
 #  BODY = the following lines (until the "." line).
 # ---------------------------------------------------------------------
 open_conn() {          # open_conn FD
-    if ! eval "exec $1<>/dev/tcp/$HOST/$PORT" 2>/dev/null; then
+    local opened=1
+    case $1 in          # fixed descriptor numbers (no dynamic code)
+        3) { exec 3<>"/dev/tcp/$HOST/$PORT"; } 2>/dev/null || opened=0 ;;
+        4) { exec 4<>"/dev/tcp/$HOST/$PORT"; } 2>/dev/null || opened=0 ;;
+        5) { exec 5<>"/dev/tcp/$HOST/$PORT"; } 2>/dev/null || opened=0 ;;
+        *) echo "open_conn: unsupported descriptor $1"; exit 2 ;;
+    esac
+    if [ $opened = 0 ]; then
         echo "${R}Cannot connect to ors_server at $HOST:$PORT. Start it first: ./bin/ors_server${N}"
         exit 1
     fi
@@ -120,6 +131,7 @@ else
 fi
 expect $A err "ADD_PRODUCT|$PNAME|Testing|100.00|5|2" "Duplicate product name is refused"
 expect $A err "ADD_PRODUCT|Bad Price $SUF|Testing|-5|5|2" "Negative price is refused"
+expect $A err "ADD_PRODUCT|Bad Price $SUF|Testing|100000000|5|2" "Price above the database column limit is refused"
 expect $A ok  "UPDATE_PRODUCT|$PID|price|150.00" "Admin changes the price"
 expect $A ok  "RESTOCK|$PID|5|test restock" "Admin restocks" "from 5 to 10"
 expect $A ok  "ADJUST_STOCK|$PID|5|back to 5" "Admin sets stock directly" "to 5"
@@ -188,6 +200,32 @@ expect $C ok "UPDATE_PROFILE|full_name|O'Brien\"; DROP TABLE users; --" "Quotes 
 expect $C ok "PROFILE" "...and read back unchanged" "O'Brien\"; DROP TABLE users; --"
 
 # ======================================================================
+section "Two sessions of one customer"
+expect $A ok  "ADJUST_STOCK|$PID|300|cart limit test" "Admin sets stock to 300"
+send $C "CART_CLEAR"
+open_conn $D
+expect $D ok  "LOGIN|$CUST|$PW" "Same customer logs in a second time"
+# both sessions ask for 100 units at the same moment; the limit is 100 per product
+printf 'CART_ADD|%s|100\n' "$PID" >&$C
+printf 'CART_ADD|%s|100\n' "$PID" >&$D
+read_reply $C; R1=$STATUS
+read_reply $D; R2=$STATUS
+check_eq "$(printf '%s\n%s\n' "$R1" "$R2" | grep -c '^OK')" 1 "Simultaneous adds: only one fits the 100-unit limit"
+expect $C ok  "CART_VIEW" "Cart holds exactly 100" "|100|"
+send $C "CART_CLEAR"
+
+send $A "LIST_CUSTOMERS|$CUST"
+CID=$(grep "|$CUST|" <<<"$BODY" | cut -d'|' -f1)
+expect $A ok  "SET_USER_ACTIVE|$CID|0" "Admin disables the customer while logged in"
+expect $D err "CART_VIEW" "Open session is ended at its next command" "disabled"
+expect $D err "CART_VIEW" "...and stays logged out" "log in"
+expect $C err "CHECKOUT|COD" "The other open session cannot check out either" "disabled"
+expect $A ok  "SET_USER_ACTIVE|$CID|1" "Admin enables the customer again"
+expect $C ok  "LOGIN|$CUST|$PW" "Customer can log in again"
+expect $A ok  "LIST_CUSTOMERS|$CUST" "Customer list shows money actually paid" "Paid (Rs)"
+send $D "QUIT"; exec 5>&-
+
+# ======================================================================
 if [ $LOAD = 1 ] && [ -x bin/ors_loadtest ]; then
     section "Concurrency: 10 buyers race for 3 units"
     out=$(./bin/ors_loadtest -H "$HOST" -p "$PORT" -i "$PID" -n 10 -s 3 -a "$ADMIN" -w "$ADMIN_PW" 2>&1)
@@ -197,6 +235,7 @@ if [ $LOAD = 1 ] && [ -x bin/ors_loadtest ]; then
         bad "Load test" "$(grep -E 'Orders placed|Expected' <<<"$out" | tr '\n' ' ')"
     fi
     check_eq "$(stock_of $A "$PID")" 0 "Stock ends at exactly 0"
+    check_eq "$(grep -o 'ref COD[0-9]*' <<<"$out" | sort -u | wc -l)" 3 "The 3 COD orders got 3 different payment references"
 fi
 
 # ---------------------------------------------------------------------

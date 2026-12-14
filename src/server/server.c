@@ -323,7 +323,7 @@ static int daemonize(void)
     return 0;
 }
 
-static int create_listener(int port)
+static int create_listener(const char *bind_addr, int port)
 {
     int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd < 0)
@@ -335,7 +335,11 @@ static int create_listener(int port)
     struct sockaddr_in addr;
     memset(&addr, 0, sizeof addr);
     addr.sin_family      = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (inet_pton(AF_INET, bind_addr, &addr.sin_addr) != 1) {
+        close(fd);
+        errno = EINVAL;
+        return -1;
+    }
     addr.sin_port        = htons((uint16_t)port);
 
     if (bind(fd, (struct sockaddr *)&addr, sizeof addr) < 0 || listen(fd, 64) < 0) {
@@ -560,9 +564,10 @@ int main(int argc, char **argv)
     g_stats.started     = time(NULL);
     g_stats.pid         = (long)getpid();
 
-    int lfd = create_listener(g_cfg.server_port);
+    int lfd = create_listener(g_cfg.bind_address, g_cfg.server_port);
     if (lfd < 0) {
-        LOG_ERROR("Cannot listen on port %d: %s", g_cfg.server_port, strerror(errno));
+        LOG_ERROR("Cannot listen on %s port %d: %s", g_cfg.bind_address, g_cfg.server_port,
+                  errno == EINVAL ? "bind_address is not a valid IPv4 address" : strerror(errno));
         unlink(g_cfg.pid_file);
         return 1;
     }
@@ -573,8 +578,8 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    LOG_INFO("%s v%s listening on port %d (pid %ld, max %d clients, db %s@%s/%s)",
-             ORS_APP_NAME, ORS_VERSION, g_cfg.server_port, (long)getpid(), g_cfg.max_clients,
+    LOG_INFO("%s v%s listening on port %d (address %s, pid %ld, max %d clients, db %s@%s/%s)",
+             ORS_APP_NAME, ORS_VERSION, g_cfg.server_port, g_cfg.bind_address, (long)getpid(), g_cfg.max_clients,
              g_cfg.db_user, g_cfg.db_host, g_cfg.db_name);
 
     accept_loop(lfd);

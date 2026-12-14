@@ -121,7 +121,7 @@ the inventory report and on the web dashboard.
   as PAID. You can add a note, which the customer sees in the tracking history.
 
 ### Customers
-- **List / search** (11) shows each customer's contact details, number of orders and total spent.
+- **List / search** (11) shows each customer's contact details, number of orders and the amount they have actually paid (cash-on-delivery orders count once delivered).
 - **Enable / disable** (12): a disabled customer cannot log in. Enabling a customer also unlocks a locked account.
 
 ### Reports and analysis (13)

@@ -103,7 +103,7 @@ static int conn_cmd(conn_t *c, char *msg, size_t msgsz, const char *fmt, ...)
 }
 
 /* Exit codes of a child process */
-enum { EX_ORDERED = 0, EX_REJECTED = 1, EX_SETUP = 2, EX_CONN = 3 };
+enum { EX_ORDERED = 0, EX_REJECTED = 1, EX_SETUP = 2, EX_CONN = 3, EX_OTHER = 4 };
 
 static int child_main(int id, long pid, long qty, int ready_fd, int start_fd)
 {
@@ -127,8 +127,8 @@ static int child_main(int id, long pid, long qty, int ready_fd, int start_fd)
         c.fd = -1;
     }
 
-    /* tell the parent we are ready, then wait for the start signal */
-    char b = 'r';
+    /* tell the parent whether setup worked ('r' ready, 'x' failed), then wait for GO */
+    char b = setup_ok ? 'r' : 'x';
     ssize_t w = write(ready_fd, &b, 1);
     (void)w;
     close(ready_fd);
@@ -143,10 +143,14 @@ static int child_main(int id, long pid, long qty, int ready_fd, int start_fd)
     }
 
     int rc = conn_cmd(&c, msg, sizeof msg, "%s", g_checkout);
-    printf("[client %2d] %s: %s\n", id, rc == 1 ? "ORDER PLACED" : "rejected", msg);
+    /* only an out-of-stock refusal is an expected rejection; any other error is a failure */
+    int out_of_stock = rc == 0 && strstr(msg, "stock") != NULL;
+    printf("[client %2d] %s: %s\n", id,
+           rc == 1 ? "ORDER PLACED" : out_of_stock ? "rejected" : "ERROR", msg);
+    fflush(stdout);                     /* the child ends with _exit(), which does not flush */
     conn_cmd(&c, msg, sizeof msg, "QUIT");
     close(c.fd);
-    return rc == 1 ? EX_ORDERED : rc == 0 ? EX_REJECTED : EX_CONN;
+    return rc == 1 ? EX_ORDERED : out_of_stock ? EX_REJECTED : rc == 0 ? EX_OTHER : EX_CONN;
 }
 
 static int admin_set_stock(const char *user, const char *pw, long pid, long stock)
@@ -230,6 +234,8 @@ int main(int argc, char **argv)
            n, qty, pid, strstr(g_checkout, "CARD") ? "card payment" : "cash on delivery");
     fflush(stdout);
 
+    const int requested = n;
+    int fork_failed = 0;
     pid_t *kids = calloc((size_t)n, sizeof *kids);
     if (!kids)
         return 1;
@@ -237,7 +243,8 @@ int main(int argc, char **argv)
         kids[i] = fork();
         if (kids[i] < 0) {
             perror("fork");
-            n = i;
+            fork_failed = 1;
+            n = i;                      /* release and reap the ones already started */
             break;
         }
         if (kids[i] == 0) {
@@ -251,26 +258,36 @@ int main(int argc, char **argv)
 
     /* barrier: wait until every child has logged in and filled its cart */
     char b;
-    int got = 0;
+    int got = 0, ready_ok = 0;
     while (got < n) {
         ssize_t k = read(ready[0], &b, 1);
+        if (k < 0 && errno == EINTR)
+            continue;
         if (k <= 0)
             break;
         got++;
+        if (b == 'r')
+            ready_ok++;
     }
     close(ready[0]);
 
     struct timeval t0, t1;
     gettimeofday(&t0, NULL);
-    printf("All %d clients ready - GO!\n", got);
+    printf("%d of %d clients ready - GO!\n", ready_ok, requested);
     fflush(stdout);
     close(start[1]);                     /* every child's read() returns now */
 
     int ordered = 0, rejected = 0, failed = 0;
     for (int i = 0; i < n; i++) {
-        int status;
-        while (waitpid(kids[i], &status, 0) < 0 && errno == EINTR)
+        int status = 0;
+        pid_t w;
+        while ((w = waitpid(kids[i], &status, 0)) < 0 && errno == EINTR)
             ;
+        if (w < 0) {                    /* cannot know how this child ended */
+            perror("waitpid");
+            failed++;
+            continue;
+        }
         int code = WIFEXITED(status) ? WEXITSTATUS(status) : EX_CONN;
         if (code == EX_ORDERED)       ordered++;
         else if (code == EX_REJECTED) rejected++;
@@ -281,17 +298,24 @@ int main(int argc, char **argv)
 
     long ms = (t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_usec - t0.tv_usec) / 1000L;
     printf("\n============ RESULT ============\n");
-    printf("Clients            : %d\n", n);
+    printf("Clients            : %d requested, %d started, %d ready\n", requested, n, ready_ok);
     printf("Orders placed      : %d (%ld unit(s) sold)\n", ordered, ordered * qty);
     printf("Rejected (no stock): %d\n", rejected);
-    printf("Setup/conn errors  : %d\n", failed);
+    printf("Errors             : %d\n", failed + (requested - n));
     printf("Time for checkouts : %ld ms\n", ms);
     if (stock >= 0) {
-        long expect = stock / qty < n ? stock / qty : n;
+        /* PASS only if the full scenario ran: every client started and set up,
+         * no unexpected errors, exactly the expected orders, the rest refused */
+        long expect = stock / qty < requested ? stock / qty : requested;
+        int complete = !fork_failed && n == requested && ready_ok == requested && failed == 0;
+        int pass = complete && ordered == expect && ordered + rejected == requested;
         printf("Expected orders    : %ld -> %s\n", expect,
-               ordered == expect ? "PASS (no overselling)" : "CHECK RESULTS");
-        if (ordered != expect)
+               pass ? "PASS (no overselling)"
+                    : !complete ? "FAIL (not every client ran - see errors above)" : "FAIL (wrong number of orders)");
+        if (!pass)
             return 2;                   /* lets scripts detect a failed check */
+    } else if (fork_failed || ready_ok != requested || failed) {
+        return 2;
     }
     return 0;
 }

@@ -65,9 +65,11 @@ See [docs/INSTALLATION.md](docs/INSTALLATION.md) for the full guide. It also
 covers MySQL installed on **Windows** with the server running in **WSL**
 (`db_host = wsl-host`).
 
-**Tested:** `make test` runs [tests/run_tests.sh](tests/run_tests.sh), 67 automated
+**Tested:** `make test` runs [tests/run_tests.sh](tests/run_tests.sh), 80 automated
 end-to-end checks against a running server and MySQL 8.0, including a concurrency
-test where 10 processes race for 3 units and exactly 3 orders succeed. Results are
+test where 10 processes race for 3 units and exactly 3 orders succeed, two sessions
+of one customer filling the cart at the same moment, and a customer who is disabled
+while logged in. Results are
 in [docs/DESIGN.md §10](docs/DESIGN.md#10-testing).
 
 ## Limitations
@@ -79,8 +81,9 @@ This is a teaching project, not a production shop:
 - **The web pages are read-only.** Customers browse the catalogue in the
   browser, but log in, shop and pay in the terminal client.
 - **No encryption in transit.** The client-server protocol is plain TCP and
-  Apache is configured for HTTP, not HTTPS. Run it on localhost or a trusted
-  network; adding TLS is listed as future work.
+  Apache is configured for HTTP, not HTTPS. By default the server only accepts
+  connections from the same computer (`bind_address = 127.0.0.1`); open it to
+  the network only on a trusted, firewalled network. Adding TLS is future work.
 
 ## Test data
 
