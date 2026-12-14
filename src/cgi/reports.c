@@ -17,7 +17,7 @@ static void summary_cards(MYSQL *db)
     static const char *sql =
         "SELECT "
         " (SELECT COALESCE(SUM(total_amount),0) FROM orders WHERE status <> 'CANCELLED'),"
-        " (SELECT COALESCE(SUM(total_amount),0) FROM orders WHERE status <> 'CANCELLED' AND DATE(order_date) = CURDATE()),"
+        " (SELECT COALESCE(SUM(total_amount),0) FROM orders WHERE status <> 'CANCELLED' AND payment_status = 'PAID'),"
         " (SELECT COUNT(*) FROM orders),"
         " (SELECT COUNT(*) FROM orders WHERE status IN ('PLACED','CONFIRMED','SHIPPED','OUT_FOR_DELIVERY')),"
         " (SELECT COUNT(*) FROM users WHERE role = 'CUSTOMER'),"
@@ -25,7 +25,7 @@ static void summary_cards(MYSQL *db)
         " (SELECT COUNT(*) FROM products WHERE is_active = 1 AND stock <= reorder_level),"
         " (SELECT COALESCE(SUM(price * stock),0) FROM products WHERE is_active = 1)";
     static const char *labels[] = {
-        "Total revenue (Rs)", "Revenue today (Rs)", "Orders", "Awaiting delivery",
+        "Sales value (Rs)", "Revenue collected (Rs)", "Orders", "Awaiting delivery",
         "Customers", "Average order (Rs)", "Low / out of stock", "Inventory value (Rs)"
     };
 
@@ -51,7 +51,7 @@ static void summary_cards(MYSQL *db)
 
 static void daily_chart(MYSQL *db)
 {
-    printf("<h2>Revenue - last 14 days</h2>\n");
+    printf("<h2>Sales - last 14 days</h2>\n");
     if (mysql_query(db,
             "SELECT DATE_FORMAT(sale_date, '%d %b'), orders, units, revenue FROM v_daily_sales "
             "WHERE sale_date > CURDATE() - INTERVAL 14 DAY ORDER BY sale_date") != 0) {
@@ -70,7 +70,7 @@ static void daily_chart(MYSQL *db)
     mysql_data_seek(res, 0);
 
     printf("<div class=\"scroll\"><table>\n<tr><th>Date</th><th class=\"n\">Orders</th>"
-           "<th class=\"n\">Units</th><th class=\"n\">Revenue (Rs)</th><th style=\"width:45%%\"></th></tr>\n");
+           "<th class=\"n\">Units</th><th class=\"n\">Sales (Rs)</th><th style=\"width:45%%\"></th></tr>\n");
     unsigned long long n = 0;
     while ((row = mysql_fetch_row(res))) {
         n++;
@@ -115,11 +115,11 @@ int main(void)
     daily_chart(db);
 
     cgi_query_table(db, "Top 10 products",
-        "SELECT name AS Product, category AS Category, units_sold AS 'Units sold', revenue AS 'Revenue (Rs)' "
+        "SELECT name AS Product, category AS Category, units_sold AS 'Units sold', revenue AS 'Sales (Rs)' "
         "FROM v_product_sales WHERE units_sold > 0 ORDER BY units_sold DESC, revenue DESC LIMIT 10");
 
     cgi_query_table(db, "Sales by category",
-        "SELECT category AS Category, SUM(units_sold) AS 'Units sold', SUM(revenue) AS 'Revenue (Rs)' "
+        "SELECT category AS Category, SUM(units_sold) AS 'Units sold', SUM(revenue) AS 'Sales (Rs)' "
         "FROM v_product_sales GROUP BY category ORDER BY SUM(revenue) DESC");
 
     cgi_query_table(db, "Products that need restocking",

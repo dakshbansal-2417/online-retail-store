@@ -645,7 +645,7 @@ static void h_checkout(session_t *s, int argc, char **argv, resp_t *r)
 {
     payment_request_t preq;
     payment_result_t  pres;
-    char err[160], money[32], unit_buf[32], sub_buf[32], addr[256];
+    char err[320], money[32], unit_buf[32], sub_buf[32], addr[256];
     line_item_t *items = NULL;
     size_t n = 0;
     long long total = 0;
@@ -1362,11 +1362,15 @@ static void h_report_summary(session_t *s, int argc, char **argv, resp_t *r)
 {
     (void)argc; (void)argv;
     static const char *sql =
-        "SELECT 'Total revenue (Rs)' AS Metric, CAST(COALESCE(SUM(total_amount), 0) AS CHAR) AS Value "
+        "SELECT 'Sales - value of all orders (Rs)' AS Metric, CAST(COALESCE(SUM(total_amount), 0) AS CHAR) AS Value "
         "  FROM orders WHERE status <> 'CANCELLED' "
-        "UNION ALL SELECT 'Revenue today (Rs)', CAST(COALESCE(SUM(total_amount), 0) AS CHAR) "
+        "UNION ALL SELECT 'Revenue collected - paid (Rs)', CAST(COALESCE(SUM(total_amount), 0) AS CHAR) "
+        "  FROM orders WHERE status <> 'CANCELLED' AND payment_status = 'PAID' "
+        "UNION ALL SELECT 'Payment due - cash on delivery (Rs)', CAST(COALESCE(SUM(total_amount), 0) AS CHAR) "
+        "  FROM orders WHERE status <> 'CANCELLED' AND payment_status = 'PENDING' "
+        "UNION ALL SELECT 'Sales today (Rs)', CAST(COALESCE(SUM(total_amount), 0) AS CHAR) "
         "  FROM orders WHERE status <> 'CANCELLED' AND DATE(order_date) = CURDATE() "
-        "UNION ALL SELECT 'Revenue last 30 days (Rs)', CAST(COALESCE(SUM(total_amount), 0) AS CHAR) "
+        "UNION ALL SELECT 'Sales last 30 days (Rs)', CAST(COALESCE(SUM(total_amount), 0) AS CHAR) "
         "  FROM orders WHERE status <> 'CANCELLED' AND order_date >= CURDATE() - INTERVAL 30 DAY "
         "UNION ALL SELECT 'Average order value (Rs)', CAST(COALESCE(ROUND(AVG(total_amount), 2), 0) AS CHAR) "
         "  FROM orders WHERE status <> 'CANCELLED' "
@@ -1400,13 +1404,13 @@ static void h_report_sales(session_t *s, int argc, char **argv, resp_t *r)
         "FROM v_daily_sales WHERE sale_date > CURDATE() - INTERVAL %ld DAY", days);
     if (!res) { db_fail(r); return; }
     MYSQL_ROW row = mysql_fetch_row(res);
-    resp_ok(r, "Sales for the last %ld day(s): %s order(s), %s unit(s), revenue Rs %s",
+    resp_ok(r, "Sales for the last %ld day(s): %s order(s), %s unit(s), order value Rs %s",
             days, row ? row[1] : "0", row ? row[2] : "0", row ? row[3] : "0");
     mysql_free_result(res);
 
     res = db_query(s->db,
         "SELECT DATE_FORMAT(sale_date, " DAY ") AS Date, DAYNAME(sale_date) AS Day, orders AS Orders, "
-        "units AS Units, revenue AS 'Revenue (Rs)' "
+        "units AS Units, revenue AS 'Sales (Rs)' "
         "FROM v_daily_sales WHERE sale_date > CURDATE() - INTERVAL %ld DAY ORDER BY sale_date", days);
     if (!res) { db_fail(r); return; }
     resp_result(r, res);
@@ -1422,7 +1426,7 @@ static void h_report_top(session_t *s, int argc, char **argv, resp_t *r)
     }
     MYSQL_RES *res = db_query(s->db,
         "SELECT product_id AS ID, name AS Product, category AS Category, units_sold AS 'Units sold', "
-        "revenue AS 'Revenue (Rs)' FROM v_product_sales WHERE units_sold > 0 "
+        "revenue AS 'Sales (Rs)' FROM v_product_sales WHERE units_sold > 0 "
         "ORDER BY units_sold DESC, revenue DESC LIMIT %ld", n);
     if (!res) { db_fail(r); return; }
     resp_ok(r, "Top %ld best-selling products", n);
@@ -1435,7 +1439,7 @@ static void h_report_category(session_t *s, int argc, char **argv, resp_t *r)
     (void)argc; (void)argv;
     static const char *sql =
         "SELECT category AS Category, COUNT(*) AS Products, SUM(units_sold) AS 'Units sold', "
-        "SUM(revenue) AS 'Revenue (Rs)' FROM v_product_sales GROUP BY category ORDER BY SUM(revenue) DESC";
+        "SUM(revenue) AS 'Sales (Rs)' FROM v_product_sales GROUP BY category ORDER BY SUM(revenue) DESC";
     resp_ok(r, "Sales by category");
     if (add_table(s, r, NULL, sql) < 0)
         db_fail(r);
@@ -1588,11 +1592,23 @@ static void h_help(session_t *s, int argc, char **argv, resp_t *r)
         /* show "username password" instead of "LOGIN|username|password":
          * '|' cannot be used inside a response cell */
         char fields[160];
-        const char *u = strchr(COMMANDS[i].usage, ORS_SEP);
-        snprintf(fields, sizeof fields, "%s", u ? u + 1 : "-");
-        for (char *p = fields; *p; p++)
-            if (*p == ORS_SEP)
-                *p = ' ';
+        const char *u = COMMANDS[i].usage + strlen(COMMANDS[i].name);
+        if (*u == ORS_SEP)
+            u++;
+        size_t k = 0;
+        for (; *u && k + 2 < sizeof fields; u++) {
+            if (*u == '[' && u[1] == ORS_SEP) {         /* "a[|b]" -> "a [b]" */
+                if (k > 0)
+                    fields[k++] = ' ';
+                fields[k++] = '[';
+                u++;
+            } else {
+                fields[k++] = (*u == ORS_SEP) ? ' ' : *u;
+            }
+        }
+        fields[k] = '\0';
+        if (k == 0)
+            snprintf(fields, sizeof fields, "-");
         resp_rowv(r, 2, COMMANDS[i].name, fields);
     }
 }

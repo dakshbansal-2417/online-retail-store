@@ -27,7 +27,7 @@ CGI_COMMON := src/cgi/cgi_util.c src/common/config.c
 
 TARGETS := $(BIN)/ors_server $(BIN)/ors_client $(BIN)/ors_loadtest $(BIN)/catalog.cgi $(BIN)/reports.cgi
 
-.PHONY: all server client tools cgi clean run check-mysql package
+.PHONY: all server client tools cgi clean run check-mysql package test
 
 all: $(TARGETS)
 server: $(BIN)/ors_server
@@ -65,6 +65,10 @@ config/server.conf:
 
 run: $(BIN)/ors_server config/server.conf
 	./$(BIN)/ors_server -c config/server.conf
+
+# end-to-end tests against a running server (start it first with: make run)
+test: tools
+	./tests/run_tests.sh
 
 package:
 	./scripts/package.sh

@@ -20,13 +20,13 @@ dashboard through C CGI programs.
 
 | Requirement | Where it is implemented |
 |---|---|
-| User-friendly interface for inventory, sales and customers | Menu-driven terminal client (`src/client/client.c`) and web pages (`src/cgi/`) |
+| User-friendly interface for inventory, sales and customers | Menu-driven terminal client (`src/client/client.c`) for all shopping and administration, plus read-only web pages (`src/cgi/`): a public product catalogue and an admin reports dashboard |
 | Real-time inventory management | Stock is reduced inside the checkout transaction with row locks (`SELECT … FOR UPDATE`). Every change is written to `inventory_log`, and low-stock alerts appear in the server log |
 | Secure login for admin and customers | SHA-512 salted password hashes (`crypt_r`), role checks on every command, account lock after 5 failed logins, hidden password input |
 | Add, modify and delete products | `ADD_PRODUCT`, `UPDATE_PRODUCT`, `RESTOCK`, `ADJUST_STOCK`, `DELETE_PRODUCT` |
-| Online payment processing | Card (Luhn check, expiry, CVV), UPI or cash on delivery. A simulated bank gateway runs as a **child process** and replies through a **pipe**. Card numbers and CVVs are never stored |
+| Online payment processing | Card (Luhn check, expiry, CVV), UPI or cash on delivery. A **simulated** bank gateway (no real money moves) runs as a **child process** and replies through a **pipe**. Card numbers and CVVs are never stored |
 | Order processing and tracking | PLACED → CONFIRMED → SHIPPED → OUT_FOR_DELIVERY → DELIVERED, or CANCELLED (stock goes back), with a full status timeline |
-| Reporting and analysis | Business summary, daily sales, top products, sales by category, inventory status and the stock movement log. Reports can be exported to CSV, and the Apache dashboard shows charts |
+| Reporting and analysis | Business summary (sales value of all orders, revenue actually collected, cash on delivery still due), daily sales, top products, sales by category, inventory status and the stock movement log. Reports can be exported to CSV, and the Apache dashboard shows charts |
 
 ## Linux systems programming concepts
 
@@ -65,9 +65,22 @@ See [docs/INSTALLATION.md](docs/INSTALLATION.md) for the full guide. It also
 covers MySQL installed on **Windows** with the server running in **WSL**
 (`db_host = wsl-host`).
 
-**Tested:** every command was run against MySQL 8.0, including a concurrency test
-where 20 processes race for 5 units and exactly 5 orders succeed. Results are in
-[docs/DESIGN.md §10](docs/DESIGN.md#10-testing).
+**Tested:** `make test` runs [tests/run_tests.sh](tests/run_tests.sh), 67 automated
+end-to-end checks against a running server and MySQL 8.0, including a concurrency
+test where 10 processes race for 3 units and exactly 3 orders succeed. Results are
+in [docs/DESIGN.md §10](docs/DESIGN.md#10-testing).
+
+## Limitations
+
+This is a teaching project, not a production shop:
+
+- **Payments are simulated.** The gateway process follows fixed test rules
+  (see the test cards below); it never contacts a bank.
+- **The web pages are read-only.** Customers browse the catalogue in the
+  browser, but log in, shop and pay in the terminal client.
+- **No encryption in transit.** The client-server protocol is plain TCP and
+  Apache is configured for HTTP, not HTTPS. Run it on localhost or a trusted
+  network; adding TLS is listed as future work.
 
 ## Test data
 

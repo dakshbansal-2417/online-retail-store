@@ -212,6 +212,12 @@ Values containing `|` or newlines are sanitised. A row that starts with `.` or
 | Web reports | Protected by Apache HTTP Basic authentication |
 | Config file | The server warns if it is world-readable |
 
+**Not covered (known limitations).** Traffic is not encrypted: the client protocol
+is plain TCP and Apache serves HTTP, so passwords and card details cross the
+network in clear text. The system should therefore only be used on localhost or a
+trusted network; TLS (for example with OpenSSL) is future work. The payment
+gateway is a simulation that applies fixed test rules and never contacts a bank.
+
 ## 9. Order life cycle
 
 ```
@@ -226,7 +232,16 @@ Cash-on-delivery orders change from payment PENDING to PAID when they are marked
 
 ## 10. Testing
 
-These tests were run against MySQL 8.0 (server in Ubuntu 24.04 WSL2, MySQL on Windows). They all passed.
+**Automated suite.** `make test` (or `./tests/run_tests.sh`) connects to a running
+server and runs 67 end-to-end checks covering the protocol, registration and
+lockout, roles, products, cart, every payment path, checkout rollback, order
+transitions, cancellation and restock, all reports, SQL-injection handling and a
+10-process concurrency race. It prints PASS/FAIL per check and exits non-zero if
+any check fails. Latest run: **67 passed, 0 failed**.
+
+The table below also lists checks that were done by hand (signals, daemon mode,
+admission control). All were run against MySQL 8.0 (server in Ubuntu 24.04 WSL2,
+MySQL on Windows) and passed.
 
 | Test | How | Result |
 |---|---|---|
@@ -236,8 +251,8 @@ These tests were run against MySQL 8.0 (server in Ubuntu 24.04 WSL2, MySQL on Wi
 | Admin inventory | Add, duplicate name, invalid price, update, restock, adjust, hard delete (never sold), soft delete (sold) | Correct; every change appears in the stock log |
 | Order life cycle | Invalid jump PLACED→SHIPPED refused; PLACED→…→DELIVERED; COD marked PAID on delivery; cancelling restocks items and sets payment REFUNDED / VOID; cancelling a shipped order is refused | Correct |
 | Access control | Customer calling an admin command, admin calling a customer command, disabled account logging in | Refused |
-| SQL injection | Product name `O'Brien "quote"; DROP TABLE users;--`, search for `%` | Stored and matched literally |
-| Reports | All 6 reports, cancelled orders excluded from revenue | Correct |
+| SQL injection | Name `O'Brien"; DROP TABLE users; --`, searches for `' OR '1'='1`, `%` and `_` | Stored and matched literally |
+| Reports | All 6 reports. Sales value excludes cancelled orders; revenue collected counts only PAID orders; COD still due is shown separately | Correct |
 | Overselling | `ors_loadtest -i 2 -n 20 -s 5`: 20 processes race for 5 units | 5 sold, 15 rejected, stock 0 |
 | Overselling with card payments | `ors_loadtest -i 3 -n 12 -s 4 -m card` (one gateway fork per order) | 4 sold, 0 zombie processes |
 | Admission control | `max_clients = 2`, 3 connections | 3rd gets "Server busy" |

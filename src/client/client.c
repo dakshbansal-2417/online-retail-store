@@ -222,12 +222,12 @@ static int read_reply(reply_t *r)
     snprintf(r->msg, sizeof r->msg, "%.*s", (int)sizeof r->msg - 1, m);
 
     for (;;) {
-        if (net_read_line(&g_rd, line, sizeof line) <= 0)
+        if (net_read_line(&g_rd, line, sizeof line) <= 0 || (strcmp(line, ORS_END_LINE) && reply_push(r, line) < 0)) {
+            reply_free(r);              /* incomplete reply: release what we kept */
             return -1;
+        }
         if (!strcmp(line, ORS_END_LINE))
             return 0;
-        if (reply_push(r, line) < 0)
-            return -1;
     }
 }
 

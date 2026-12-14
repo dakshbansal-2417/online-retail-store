@@ -128,10 +128,10 @@ the inventory report and on the web dashboard.
 
 | Report | Contents |
 |---|---|
-| Business summary | Total revenue, today, last 30 days, average order, orders by state, units sold, customers, low-stock count, inventory value |
-| Daily sales | Orders, units and revenue for each day over the last N days |
-| Top-selling products | Best sellers by units and revenue |
-| Sales by category | Units and revenue for each category |
+| Business summary | Sales value of all orders, revenue actually collected (paid), cash-on-delivery amount still due, sales today and last 30 days, average order, orders by state, units sold, customers, low-stock count, inventory value |
+| Daily sales | Orders, units and sales value for each day over the last N days |
+| Top-selling products | Best sellers by units and sales value |
+| Sales by category | Units and sales value for each category |
 | Inventory status | Every product with stock value and whether it needs reordering |
 | Stock movement log | The latest 50 stock changes, for all products or one product |
 
@@ -152,7 +152,7 @@ placed and failed logins.
 | Catalogue | `http://<server>/ors-cgi/catalog.cgi` | everyone: search by text and category, shows stock status |
 | Reports | `http://<server>/ors-cgi/reports.cgi` | admin, with a browser login prompt (password set during installation) |
 
-The reports page shows summary cards, a 14-day revenue bar chart, top products,
+The reports page shows summary cards, a 14-day sales bar chart, top products,
 sales by category, products to restock, orders by status and the latest orders.
 
 ---

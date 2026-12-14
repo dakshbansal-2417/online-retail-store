@@ -142,7 +142,18 @@ Open in a browser:
 - http://localhost/ors-cgi/catalog.cgi (product catalogue)
 - http://localhost/ors-cgi/reports.cgi (admin reports, login required)
 
-## 7. Run the concurrency test
+## 7. Run the tests
+
+With the server running, in another terminal:
+
+```bash
+make test        # 67 end-to-end checks; prints PASS/FAIL and "N passed, M failed"
+```
+
+The tests add a few customers, orders and a test product. Reset the database
+afterwards if you want clean demo data (section 3 or 3b).
+
+To run only the concurrency test:
 
 ```bash
 # 20 customers race for 5 units of product 3: exactly 5 orders must succeed

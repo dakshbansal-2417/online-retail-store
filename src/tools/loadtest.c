@@ -92,6 +92,10 @@ static int conn_cmd(conn_t *c, char *msg, size_t msgsz, const char *fmt, ...)
     va_start(ap, fmt);
     int n = vsnprintf(buf, sizeof buf - 1, fmt, ap);
     va_end(ap);
+    if (n < 0 || n >= (int)sizeof buf - 1) {
+        snprintf(msg, msgsz, "Command too long");
+        return -1;
+    }
     buf[n++] = '\n';
     if (net_send_all(c->fd, buf, (size_t)n) < 0)
         return -1;
@@ -286,6 +290,8 @@ int main(int argc, char **argv)
         long expect = stock / qty < n ? stock / qty : n;
         printf("Expected orders    : %ld -> %s\n", expect,
                ordered == expect ? "PASS (no overselling)" : "CHECK RESULTS");
+        if (ordered != expect)
+            return 2;                   /* lets scripts detect a failed check */
     }
     return 0;
 }

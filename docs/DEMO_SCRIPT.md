@@ -40,7 +40,7 @@ PowerShell in the project folder instead:
 1. Checkout with card `4000 0000 0002 0000`: **declined**. The cart is unchanged and stock is untouched.
 2. Checkout with card `4111 1111 1111 1111`, expiry `12/30`, CVV `123`: **approved**, with an order number and payment reference.
 3. In the server terminal, show the log lines for the order and any LOW STOCK warning.
-4. Explain that the payment gateway ran as a **forked child process** that answered through a **pipe**.
+4. Explain that the payment gateway is **simulated**: a **forked child process** applies test rules and answers through a **pipe**. No real money is charged.
 5. My orders, then track the order.
 
 ### 5. Admin: inventory and orders (2 min)
@@ -64,7 +64,8 @@ In a third terminal, log in as `admin` / `Admin@123`.
 - Explain `SELECT … FOR UPDATE` row locking and the transaction rollback.
 
 ### 8. Web pages through Apache (1 min)
-- `http://localhost/ors/`, then the catalogue (search and filter), then reports (browser login prompt, then the dashboard with the revenue chart).
+- `http://localhost/ors/`, then the catalogue (search and filter), then reports (browser login prompt, then the dashboard with the sales chart).
+- Say clearly: the web pages are **read-only**; shopping and checkout happen in the terminal client.
 
 ### 9. Signals and shutdown (30 s)
 ```bash

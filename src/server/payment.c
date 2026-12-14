@@ -11,7 +11,9 @@
  * The parent waits for the reply with poll() and a timeout, kills the child
  * with SIGKILL if it hangs, and always reaps it with waitpid() so no zombie
  * processes are left behind. Because the server is multi-threaded, the child
- * only performs simple, async-signal-safe work (arithmetic, write, _exit).
+ * only calls functions on the POSIX async-signal-safe list (strlen, strcmp,
+ * memset, poll, getpid, time, write, _exit) plus plain arithmetic: no stdio,
+ * no malloc, no locale-dependent calls.
  *
  * Test data:
  *   CARD 4111 1111 1111 1111  -> approved
@@ -186,6 +188,19 @@ int payment_parse(int argc, char **argv, payment_request_t *req, char *err, size
     return -1;
 }
 
+/* ASCII-only case-insensitive prefix test, safe to call after fork(). */
+static int ascii_prefix_nocase(const char *s, const char *prefix)
+{
+    for (; *prefix; s++, prefix++) {
+        char a = *s, b = *prefix;
+        if (a >= 'A' && a <= 'Z') a = (char)(a - 'A' + 'a');
+        if (b >= 'A' && b <= 'Z') b = (char)(b - 'A' + 'a');
+        if (a != b)
+            return 0;
+    }
+    return 1;
+}
+
 /* Runs inside the gateway child process: pure computation only. */
 static int gateway_decision(const payment_request_t *req, long long amount)
 {
@@ -196,7 +211,7 @@ static int gateway_decision(const payment_request_t *req, long long amount)
         if (n >= 4 && strcmp(req->card + n - 4, "0000") == 0)
             return GW_DECLINED;
     }
-    if (req->method == PAY_UPI && strncasecmp(req->vpa, "fail", 4) == 0)
+    if (req->method == PAY_UPI && ascii_prefix_nocase(req->vpa, "fail"))
         return GW_DECLINED;
     return GW_APPROVED;
 }
