@@ -112,6 +112,11 @@ the web pages.
 
 ## 4. Start the server
 
+Easiest: `./start.sh` starts MySQL and Apache if needed, then the server in the
+background. `./stop.sh` stops it. `./start.sh -f` keeps it in the terminal.
+
+Or directly:
+
 ```bash
 ./bin/ors_server            # foreground, logs also shown on screen
 ```
@@ -195,6 +200,8 @@ Raise `max_clients` in `config/server.conf` above 20 for larger runs.
 | `Address already in use` | Use another port: `./bin/ors_server -p 9090` and `./bin/ors_client 127.0.0.1 9090` |
 | Web page shows "database is not reachable" | Check `/etc/ors/web.conf` and `sudo tail /var/log/apache2/error.log` |
 | Client says "Server busy" | `max_clients` has been reached. Increase it in the config file |
+| Setup says "Apache could not start" | Another program uses port 80 (another web server, or Apache in another WSL distribution). Stop it, then `sudo service apache2 start` |
+| Want clean demo data again | `bash setup.sh --reset` |
 
 ## 9. Uninstall
 
