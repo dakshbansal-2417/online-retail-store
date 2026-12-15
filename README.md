@@ -4,6 +4,8 @@ OS Lab mini project by **Daksh Bansal**, roll number **BC2025025**
 
 > **Want to run it on your computer?** Follow **[START_HERE.md](START_HERE.md)**.
 > On Ubuntu or WSL it is one command: `bash setup.sh`, then `./start.sh` and `./bin/ors_client`.
+>
+> **Demo video (7:49):** [demo/BC2025025_Demo_Video.mp4](demo/BC2025025_Demo_Video.mp4)
 
 An online retail store back end written in **C on Linux**. A multi-threaded TCP
 server manages inventory, customers, carts, orders, payments and reports, and
@@ -111,6 +113,7 @@ apache/ors.conf         Apache site configuration
 web/index.html          landing page
 scripts/                setup_db.sh, install_web.sh, package.sh
 docs/                   design document, user manual, installation guide, demo script
+demo/                   narrated demo video
 ```
 
 ## Documentation

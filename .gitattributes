@@ -4,3 +4,4 @@
 *.pdf binary
 *.png binary
 *.mp4 binary
+demo/*.mp4 export-ignore
